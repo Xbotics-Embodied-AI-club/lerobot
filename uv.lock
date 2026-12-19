@@ -4489,7 +4489,7 @@ wheels = [
 [[package]]
 name = "nero-sim"
 version = "0.1.0"
-source = { git = "https://github.com/Xbotics-Embodied-AI-club/Xbotics-NERO-Sim.git#0c0f78c93656a36ce8518fa41b30af62bb32086e" }
+source = { git = "https://github.com/Xbotics-Embodied-AI-club/Xbotics-NERO-Sim.git#95ee388085e03ad39c2d6e55baf44019e8c1b2e4" }
 dependencies = [
     { name = "gymnasium", marker = "(platform_machine != 'aarch64' and platform_machine != 'arm64' and sys_platform == 'linux') or (platform_machine != 'arm64' and sys_platform == 'darwin') or (sys_platform != 'darwin' and sys_platform != 'linux')" },
     { name = "mani-skill", marker = "(platform_machine != 'aarch64' and platform_machine != 'arm64' and sys_platform == 'linux') or (platform_machine != 'arm64' and sys_platform == 'darwin') or (sys_platform != 'darwin' and sys_platform != 'linux')" },
