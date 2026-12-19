@@ -754,6 +754,97 @@ class So101SimEnv(EnvConfig):
         }
 
 
+_NERO_TASK_LAYOUT: dict[str, tuple[int, tuple[str, ...], int]] = {
+    "NeroPickCube-v1": (8, ("top", "wrist"), 200),
+    "NeroPickPlaceBin-v1": (8, ("top", "wrist"), 300),
+    "NeroBimanualHandover-v1": (16, ("top", "wrist_left", "wrist_right"), 420),
+}
+
+
+@EnvConfig.register_subclass("nero_sim")
+@dataclass
+class NeroSimEnv(EnvConfig):
+    """NERO 7-DoF 机械臂仿真（ManiSkill3）评测环境，覆盖单臂与双臂任务。
+
+    走 make_env 通用分支：import package_name（=nero_sim）触发注册，再
+    gym.make(gym_id=NeroSim-v1, **gym_kwargs)。
+
+    - 单臂任务（NeroPickCube-v1 / NeroPickPlaceBin-v1）：8 维动作/状态 + top/wrist 双相机；
+    - 双臂任务（NeroBimanualHandover-v1）：16 维动作/状态 + top/wrist_left/wrist_right 三相机。
+    NERO 真机与仿真统一采用臂关节弧度（rad）+ 夹爪米制（m）。
+    """
+
+    task: str = "NeroPickPlaceBin-v1"
+    task_description: str | None = None
+    fps: int = 30
+    episode_length: int | None = None
+    obs_type: str = "pixels_agent_pos"
+    obs_mode: str = "rgb"
+    render_mode: str = "rgb_array"
+    observation_width: int = 320
+    observation_height: int = 240
+    control_mode: str | None = "pd_joint_pos"
+    unit_convention: str = "real"
+    features: dict[str, PolicyFeature] = field(default_factory=dict)
+    features_map: dict[str, str] = field(default_factory=dict)
+
+    def __post_init__(self):
+        if self.task not in _NERO_TASK_LAYOUT:
+            raise ValueError(
+                f"未知 NERO 任务 {self.task!r}；可用任务：{sorted(_NERO_TASK_LAYOUT)}"
+            )
+        if self.unit_convention not in ("real", "maniskill"):
+            raise ValueError(
+                f"unit_convention 只能是 'real' 或 'maniskill'，收到 {self.unit_convention!r}"
+            )
+        dof, cameras, default_ep_len = _NERO_TASK_LAYOUT[self.task]
+        if self.episode_length is None:
+            self.episode_length = default_ep_len
+
+        self.features = {
+            "action": PolicyFeature(type=FeatureType.ACTION, shape=(dof,)),
+        }
+        self.features_map = {"action": ACTION}
+
+        if self.obs_type == "pixels":
+            pass
+        elif self.obs_type == "pixels_agent_pos":
+            self.features["agent_pos"] = PolicyFeature(type=FeatureType.STATE, shape=(dof,))
+            self.features_map["agent_pos"] = OBS_STATE
+        else:
+            raise ValueError(f"Unsupported obs_type: {self.obs_type}")
+
+        for camera in cameras:
+            self.features[f"pixels/{camera}"] = PolicyFeature(
+                type=FeatureType.VISUAL,
+                shape=(self.observation_height, self.observation_width, 3),
+            )
+            self.features_map[f"pixels/{camera}"] = f"{OBS_IMAGES}.{camera}"
+
+    @property
+    def package_name(self) -> str:
+        return "nero_sim"
+
+    @property
+    def gym_id(self) -> str:
+        return "NeroSim-v1"
+
+    @property
+    def gym_kwargs(self) -> dict:
+        return {
+            "task": self.task,
+            "task_description": self.task_description,
+            "obs_type": self.obs_type,
+            "obs_mode": self.obs_mode,
+            "render_mode": self.render_mode,
+            "observation_width": self.observation_width,
+            "observation_height": self.observation_height,
+            "episode_length": self.episode_length,
+            "control_mode": self.control_mode,
+            "unit_convention": self.unit_convention,
+        }
+
+
 @EnvConfig.register_subclass("isaaclab_arena")
 @dataclass
 class IsaaclabArenaEnv(HubEnvConfig):

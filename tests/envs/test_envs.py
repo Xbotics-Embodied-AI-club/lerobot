@@ -27,7 +27,7 @@ from gymnasium.utils.env_checker import check_env
 from gymnasium.vector.utils import CloudpickleWrapper
 
 from lerobot.configs.types import PolicyFeature
-from lerobot.envs.configs import EnvConfig, So101SimEnv
+from lerobot.envs.configs import EnvConfig, NeroSimEnv, So101SimEnv
 from lerobot.envs.factory import make_env, make_env_config
 from lerobot.envs.utils import (
     _normalize_hub_result,
@@ -398,6 +398,34 @@ def test_make_env_config_builds_so101_sim():
 
     assert cfg.type == "so101_sim"
     assert isinstance(cfg, So101SimEnv)
+
+
+def test_nero_sim_single_arm_and_bimanual_layouts():
+    """nero_sim 单臂为 8 维 + 双相机，双臂自动切为 16 维 + 三相机。"""
+    single = make_env_config("nero_sim")
+    assert single.type == "nero_sim"
+    assert isinstance(single, NeroSimEnv)
+    assert single.control_mode == "pd_joint_pos"
+    assert single.unit_convention == "real"
+    assert single.features["action"].shape == (8,)
+    assert single.features["agent_pos"].shape == (8,)
+    assert "pixels/top" in single.features and "pixels/wrist" in single.features
+    assert single.episode_length == 300
+
+    bimanual = make_env_config("nero_sim", task="NeroBimanualHandover-v1")
+    assert bimanual.features["action"].shape == (16,)
+    assert bimanual.features["agent_pos"].shape == (16,)
+    for cam in ("top", "wrist_left", "wrist_right"):
+        assert bimanual.features[f"pixels/{cam}"].shape == (240, 320, 3)
+        assert bimanual.features_map[f"pixels/{cam}"] == f"observation.images.{cam}"
+    assert bimanual.episode_length == 420
+
+
+def test_nero_sim_rejects_unknown_task_and_unit_convention():
+    with pytest.raises(ValueError, match="未知 NERO 任务"):
+        NeroSimEnv(task="NeroUnknown-v1")
+    with pytest.raises(ValueError, match="unit_convention"):
+        NeroSimEnv(unit_convention="deg")
 
 
 @pytest.mark.parametrize("env_type", ["aloha", "pusht", "libero"])

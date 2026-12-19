@@ -24,6 +24,7 @@ git clone -b xbotics-0.6 https://github.com/Xbotics-Embodied-AI-club/lerobot.git
 | `feat(policies)` | **VLA-0**（`--policy.type=vla0_smol`）。动作离散为整数，作为文本 token 由 VLM 自回归输出，VLM 本体无需改动，并采用 xgrammar 约束解码。骨干 SmolVLM2，512 bin。 |
 | `feat(policies)` | **OpenVLA**（`--policy.type=openvla`）。7B prismatic，256 bin 动作 token，`forward()` 自带 CE loss 因此训练路径即原生 SFT。 |
 | `feat(envs)` | **SO-101 仿真评测口**（`--env.type=so101_sim`）。 |
+| `feat(envs)` | **NERO 7-DoF 单/双臂仿真评测口**（`--env.type=nero_sim`），覆盖 `NeroPickCube-v1`、`NeroPickPlaceBin-v1`、`NeroBimanualHandover-v1`。 |
 | `feat(async_inference)` | **policy_server 接受第三方插件策略**（`lerobot_policy_*`）。上游 0.6.1 的 policy_server 仍只认一张固定白名单。 |
 | `fix(envs)` | **异步评测环境找不到 so101_sim**。0.6 的 `lerobot-eval` 默认开启异步环境，子进程以 forkserver 方式启动，子进程中没有父进程导入的环境注册，`--env.type=so101_sim` 启动即报 `NameNotFound`；现已在子进程中补充导入一次。 |
 | `feat(async_inference)` | **观测压 JPEG + 后台发送**，见下「远程推理」。 |
@@ -213,12 +214,18 @@ lerobot-train \
 
 ## 仿真器是独立仓
 
-仿真器本体不在这里，在 [**Xbotics-SO101-Sim**](https://github.com/Xbotics-Embodied-AI-club/Xbotics-SO101-Sim)，
+仿真器本体不在这里，在 [**Xbotics-SO101-Sim**](https://github.com/Xbotics-Embodied-AI-club/Xbotics-SO101-Sim)
+与 [**Xbotics-NERO-Sim**](https://github.com/Xbotics-Embodied-AI-club/Xbotics-NERO-Sim)，
 由本 fork 作为**核心依赖**安装。依赖方向单向：仿真包不 import lerobot，由 lerobot 识别该包。
 
 ```bash
+# SO-101
 lerobot-eval --env.type=so101_sim --env.task=SO101PickPlaceCube40-v1 \
              --env.control_mode=pd_joint_pos --eval.n_episodes=20
+
+# NERO 单臂（8 维 + top/wrist）或双臂（16 维 + top/wrist_left/wrist_right）
+lerobot-eval --env.type=nero_sim --env.task=NeroPickPlaceBin-v1 --eval.n_episodes=20
+lerobot-eval --env.type=nero_sim --env.task=NeroBimanualHandover-v1 --eval.n_episodes=20
 ```
 
 三个分发场景 `SO101PickPlace{Cube40,Cube20,Cylinder40}-v1`，**这就是全部环境 id**
